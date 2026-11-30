@@ -8,6 +8,14 @@ class BalePay_Log {
 
 	const MAX_BYTES = 512000; // ~500KB
 
+	/**
+	 * پسوند .php و گارد زیر باعث می‌شود درخواست مستقیم مرورگر روی هر وب‌سروری
+	 * (nginx هم که .htaccess را نمی‌خواند) فایل را اجرا کند و خروجی خالی بدهد،
+	 * نه متن لاگ. .htaccess/web.config فقط برای Apache/IIS هستند.
+	 */
+	const FILE_NAME = 'balepay.log.php';
+	const GUARD     = "<?php __halt_compiler();\n";
+
 	public static function dir() {
 		$uploads = wp_upload_dir();
 		$dir     = trailingslashit( $uploads['basedir'] ) . 'balepay-logs';
@@ -15,14 +23,29 @@ class BalePay_Log {
 			wp_mkdir_p( $dir );
 			self::protect_directory( $dir );
 		}
+		self::migrate_plain_log( $dir );
 		return $dir;
 	}
 
 	public static function path() {
-		return self::dir() . '/balepay.log';
+		return self::dir() . '/' . self::FILE_NAME;
 	}
 
-	/** H2 FIX: محافظت از دایرکتوری لاگ در برابر دسترسی وب. */
+	/** انتقال لاگ قدیمی balepay.log (بدون گارد) به فایل امن جدید. */
+	private static function migrate_plain_log( $dir ) {
+		$old = $dir . '/balepay.log';
+		$new = $dir . '/' . self::FILE_NAME;
+		if ( ! file_exists( $old ) || file_exists( $new ) ) {
+			return;
+		}
+		$body = file_get_contents( $old ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false !== $body ) {
+			file_put_contents( $new, self::GUARD . $body, LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			@unlink( $old );
+		}
+	}
+
+	/** H2 FIX: محافظت از دایرکتوری لاگ در برابر دسترسی وب (Apache/IIS). */
 	private static function protect_directory( $dir ) {
 		// .htaccess برای Apache.
 		$htaccess = $dir . '/.htaccess';
@@ -50,6 +73,9 @@ class BalePay_Log {
 
 		$line = sprintf( "[%s] [%s] %s\n", gmdate( 'Y-m-d H:i:s' ), strtoupper( $level ), $message );
 		$path = self::path();
+		if ( ! file_exists( $path ) ) {
+			file_put_contents( $path, self::GUARD, LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
 		file_put_contents( $path, $line, FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		self::rotate_if_needed( $path );
 	}
@@ -65,15 +91,22 @@ class BalePay_Log {
 			return array();
 		}
 		$content = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$lines   = array_filter( explode( "\n", trim( $content ) ) );
+		if ( false === $content ) {
+			return array();
+		}
+		if ( 0 === strpos( $content, self::GUARD ) ) {
+			$content = substr( $content, strlen( self::GUARD ) );
+		}
+		$lines = array_filter( explode( "\n", trim( $content ) ) );
 		return array_slice( $lines, -$limit_lines );
 	}
 
 	private static function rotate_if_needed( $path ) {
 		if ( file_exists( $path ) && filesize( $path ) > self::MAX_BYTES ) {
-			rename( $path, $path . '.' . time() );
+			// پسوند .php حفظ می‌شود تا آرشیو چرخیده‌شده هم از وب قابل خواندن نباشد.
+			rename( $path, $path . '.' . time() . '.php' );
 			$dir = dirname( $path );
-			$old = glob( $dir . '/balepay.log.*' );
+			$old = glob( $dir . '/' . self::FILE_NAME . '.*.php' );
 			if ( $old ) {
 				rsort( $old );
 				foreach ( array_slice( $old, 5 ) as $f ) {
