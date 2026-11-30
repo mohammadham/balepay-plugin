@@ -63,11 +63,13 @@ class BalePay_Install {
 				user_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
 				method_id VARCHAR(40) NOT NULL DEFAULT '',
 				amount DECIMAL(19,4) NOT NULL DEFAULT 0,
-				currency CHAR(3) NOT NULL DEFAULT '',
+				currency CHAR(5) NOT NULL DEFAULT '',
 				status VARCHAR(30) NOT NULL DEFAULT 'pending',
 				reference VARCHAR(100) NOT NULL DEFAULT '',
 				destination_card VARCHAR(30) NOT NULL DEFAULT '',
 				trace_code VARCHAR(40) NOT NULL DEFAULT '',
+				version INT UNSIGNED NOT NULL DEFAULT 1,
+				idempotency_key VARCHAR(64) NOT NULL DEFAULT '',
 				raw_payload LONGTEXT NULL,
 				admin_note TEXT NULL,
 				verified_by BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
@@ -77,6 +79,7 @@ class BalePay_Install {
 				UNIQUE KEY order_method (order_id, method_id),
 				KEY status (status),
 				KEY reference (reference),
+				KEY idempotency_key (idempotency_key),
 				KEY created_at (created_at),
 				KEY destination_card (destination_card)
 			) {$charset_collate};"

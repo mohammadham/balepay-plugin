@@ -38,6 +38,25 @@
 			$(this).find('input[type=radio]').prop('checked', true);
 		});
 
+		// شمارش معکوس زنده مهلت پرداخت در صفحه تشکر یا پرداخت
+		var $timerElem = $('#balepay-countdown-timer');
+		if ($timerElem.length) {
+			var remainingSeconds = parseInt($timerElem.data('seconds'), 10) || 0;
+			function updateCountdown() {
+				if (remainingSeconds <= 0) {
+					$timerElem.html('<span class="balepay-timer-expired" style="color:#ef4444;font-weight:bold;">مهلت پرداخت به پایان رسید.</span>');
+					return;
+				}
+				var mins = Math.floor(remainingSeconds / 60);
+				var secs = remainingSeconds % 60;
+				var formatted = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+				$timerElem.find('.balepay-timer-value').text(formatted);
+				remainingSeconds--;
+				setTimeout(updateCountdown, 1000);
+			}
+			updateCountdown();
+		}
+
 		// S1 FIX: کپی از طریق AJAX (مقدار واقعی هرگز در DOM چاپ نمی‌شود).
 		$(document).on('click', '.balepay-copy-btn', function (e) {
 			e.preventDefault();

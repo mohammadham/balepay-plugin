@@ -52,6 +52,7 @@ class BalePay_Settings_Page {
 		add_settings_field( 'balepay_provider_token', __( 'Provider Token (کیف پول)', 'balepay' ), array( $this, 'field_provider_token' ), 'balepay-settings', 'balepay_bale_api' );
 		add_settings_field( 'balepay_webhook_secret', __( 'Webhook Secret Token', 'balepay' ), array( $this, 'field_webhook_secret' ), 'balepay-settings', 'balepay_bale_api' );
 		add_settings_field( 'balepay_use_webhook', __( 'استفاده از Webhook', 'balepay' ), array( $this, 'field_use_webhook' ), 'balepay-settings', 'balepay_bale_api' );
+		add_settings_field( 'balepay_admin_bale_chat_id', __( 'شناسه چت یا کانال مدیر در بله', 'balepay' ), array( $this, 'field_admin_bale_chat' ), 'balepay-settings', 'balepay_bale_api' );
 
 		// Section: Safir OTP.
 		add_settings_section( 'balepay_safir', __( 'سامانه Safir (احراز خودکار)', 'balepay' ), array( $this, 'render_safir_section_desc' ), 'balepay-settings' );
@@ -107,6 +108,14 @@ class BalePay_Settings_Page {
 			esc_html__( 'فعال (نیازمند HTTPS معتبر). اگر غیرفعال باشد، Long-Polling جایگزین استفاده می‌شود.', 'balepay' )
 		);
 		echo '<p class="description">' . esc_html__( 'بله فقط پورت‌های ۴۴۳ و ۸۸ را پشتیبانی می‌کند.', 'balepay' ) . '</p>';
+	}
+
+	public function field_admin_bale_chat() {
+		printf(
+			'<input type="text" name="balepay_admin_bale_chat_id" value="%s" class="regular-text" dir="ltr" placeholder="مثلاً: 123456789 یا @channel" />',
+			esc_attr( get_option( 'balepay_admin_bale_chat_id', '' ) )
+		);
+		echo '<p class="description">' . esc_html__( 'شناسه چت یا کانال برای ارسال فوری فیش‌ها و دکمه‌های شیشه‌ای تأیید/رد سفارش از داخل بله.', 'balepay' ) . '</p>';
 	}
 
 	public function field_safir_client_id() {

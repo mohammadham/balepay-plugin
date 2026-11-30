@@ -58,11 +58,12 @@ class BalePay_Transactions {
 		$raw_payload = wp_json_encode( $clean_meta, JSON_UNESCAPED_UNICODE );
 		$now         = current_time( 'mysql' );
 
-		// K3 FIX: حفظ وضعیت‌های نهایی (verified/rejected/expired) هنگام duplicate.
-		// فقط وقتی ردیف موجود هنوز pending است مقدارها بازنویسی می‌شوند.
+		$idempotency_key = md5( $order_id . '|' . $method . '|' . $amount . '|' . $order->get_cart_hash() );
+
+		// K3 FIX & Phase 1: حفظ وضعیت‌های نهایی + قفل منطقی version + idempotency.
 		$sql = $wpdb->prepare(
-			"INSERT INTO {$table} (order_id, user_id, method_id, amount, currency, status, reference, destination_card, trace_code, raw_payload, created_at, updated_at)
-			VALUES (%d, %d, %s, %f, %s, %s, %s, %s, %s, %s, %s, %s)
+			"INSERT INTO {$table} (order_id, user_id, method_id, amount, currency, status, reference, destination_card, trace_code, idempotency_key, version, raw_payload, created_at, updated_at)
+			VALUES (%d, %d, %s, %f, %s, %s, %s, %s, %s, %s, 1, %s, %s, %s)
 			ON DUPLICATE KEY UPDATE
 				user_id          = VALUES(user_id),
 				amount           = IF(status IN ('verified','rejected','expired'), amount, VALUES(amount)),
@@ -71,6 +72,8 @@ class BalePay_Transactions {
 				reference        = IF(status IN ('verified','rejected','expired'), reference, VALUES(reference)),
 				destination_card = IF(status IN ('verified','rejected','expired'), destination_card, VALUES(destination_card)),
 				trace_code       = IF(status IN ('verified','rejected','expired'), trace_code, VALUES(trace_code)),
+				idempotency_key  = VALUES(idempotency_key),
+				version          = version + 1,
 				raw_payload      = IF(status IN ('verified','rejected','expired'), raw_payload, VALUES(raw_payload)),
 				updated_at       = VALUES(updated_at)",
 			$order_id,
@@ -82,6 +85,7 @@ class BalePay_Transactions {
 			$reference,
 			$dest_card,
 			isset( $clean_meta['trace_code'] ) ? $clean_meta['trace_code'] : '',
+			$idempotency_key,
 			$raw_payload,
 			$now,
 			$now
@@ -142,23 +146,48 @@ class BalePay_Transactions {
 		);
 	}
 
-	public static function set_status( $tx_id, $status, $note = '' ) {
+	public static function set_status( $tx_id, $status, $note = '', $expected_version = null ) {
 		global $wpdb;
 		$valid = array( self::STATUS_PENDING, self::STATUS_VERIFIED, self::STATUS_REJECTED, self::STATUS_EXPIRED );
 		if ( ! in_array( $status, $valid, true ) ) {
 			return false;
 		}
-		return (bool) $wpdb->update(
-			self::table_tx(),
-			array(
-				'status'     => $status,
-				'admin_note' => sanitize_textarea_field( $note ),
-				'updated_at' => current_time( 'mysql' ),
-			),
-			array( 'id' => absint( $tx_id ) ),
-			array( '%s', '%s', '%s' ),
-			array( '%d' )
+
+		$table = self::table_tx();
+		$note  = sanitize_textarea_field( $note );
+		$now   = current_time( 'mysql' );
+
+		// اگر expected_version مشخص شده باشد (Optimistic Lock)
+		if ( null !== $expected_version ) {
+			$affected = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$table} 
+					 SET status = %s, admin_note = %s, version = version + 1, updated_at = %s 
+					 WHERE id = %d AND version = %d",
+					$status,
+					$note,
+					$now,
+					absint( $tx_id ),
+					absint( $expected_version )
+				)
+			);
+			return $affected > 0;
+		}
+
+		// در غیر این صورت به‌روزرسانی با افزایش خودکار version
+		$affected = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} 
+				 SET status = %s, admin_note = %s, version = version + 1, updated_at = %s 
+				 WHERE id = %d",
+				$status,
+				$note,
+				$now,
+				absint( $tx_id )
+			)
 		);
+
+		return $affected !== false;
 	}
 
 	/* ---------- Receipts ---------- */

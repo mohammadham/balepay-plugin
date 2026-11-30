@@ -36,13 +36,11 @@ class BalePay_Risk_Engine {
 			);
 		}
 
-		// ۲) مغایرت مبلغ.
-		// بله total_amount را همیشه به ریال می‌گیرد. اگر ارز فروشگاه تومان باشد تبدیل می‌شود.
-		$raw_total = (float) $order->get_total();
-		$currency  = strtoupper( $order->get_currency() );
-		$order_total_rials = in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true )
-			? (int) round( $raw_total * 10 )
-			: (int) round( $raw_total );
+		// ۲) مغایرت مبلغ با استفاده از مبدل متمرکز ارز.
+		// بله total_amount را همیشه به ریال می‌گیرد.
+		$raw_total         = (float) $order->get_total();
+		$currency          = $order->get_currency();
+		$order_total_rials = BalePay_Currency_Converter::to_rials( $raw_total, $currency );
 
 		if ( $declared_amount > 0 && abs( $order_total_rials - $declared_amount ) > 1 ) {
 			$score += 60;

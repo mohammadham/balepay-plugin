@@ -23,7 +23,9 @@ class BalePay_Event_Processor {
 		}
 
 		try {
-			if ( isset( $update['pre_checkout_query'] ) ) {
+			if ( isset( $update['callback_query'] ) ) {
+				self::handle_callback_query( $update['callback_query'] );
+			} elseif ( isset( $update['pre_checkout_query'] ) ) {
 				self::handle_pre_checkout( $update['pre_checkout_query'] );
 			} elseif ( isset( $update['successful_payment'] ) ) {
 				self::handle_successful_payment( $update['successful_payment'] );
@@ -158,14 +160,60 @@ class BalePay_Event_Processor {
 
 		$att_id = BalePay_Upload_Handler::store_downloaded_receipt( $downloaded, $order );
 		if ( ! is_wp_error( $att_id ) ) {
-			BalePay_Transactions::add_receipt( $tx->id, $att_id, 0 );
+			$rc_id = BalePay_Transactions::add_receipt( $tx->id, $att_id, 0 );
 			$order->add_order_note( __( '[بله‌پی] رسید از طریق ربات بله دریافت شد.', 'balepay' ) );
-			BalePay_Notifier::notify_admin_new_receipt( $tx->id, $order );
+			BalePay_Notifier::notify_admin_new_receipt( $tx->id, $order, $rc_id );
 			BalePay_Notifier::send_to_bale_user( $from_chat_id, 'receipt_uploaded', $order );
 		}
 
 		if ( ! empty( $downloaded['path'] ) && file_exists( $downloaded['path'] ) ) {
 			@unlink( $downloaded['path'] );
+		}
+	}
+
+	/**
+	 * پردازش کلیک روی دکمه‌های اینلاین در بازوی بله توسط مدیر (تأیید یا رد فیش از داخل پیام‌رسان بله).
+	 */
+	private static function handle_callback_query( $cb ) {
+		$cb_id   = isset( $cb['id'] ) ? sanitize_text_field( $cb['id'] ) : '';
+		$data    = isset( $cb['data'] ) ? sanitize_text_field( $cb['data'] ) : '';
+		$from_id = isset( $cb['from']['id'] ) ? absint( $cb['from']['id'] ) : 0;
+		$chat_id = isset( $cb['message']['chat']['id'] ) ? absint( $cb['message']['chat']['id'] ) : 0;
+
+		if ( empty( $data ) ) {
+			return;
+		}
+
+		// ساختار داده callback: bp_appr_{receipt_id} یا bp_rejc_{receipt_id}
+		if ( strpos( $data, 'bp_appr_' ) === 0 ) {
+			$receipt_id = absint( str_replace( 'bp_appr_', '', $data ) );
+			$tx_id = BalePay_Transactions::verify_receipt( $receipt_id, true, 0, 'تأیید از طریق بازوی بله' );
+			if ( $tx_id ) {
+				$tx = BalePay_Transactions::get( $tx_id );
+				if ( $tx ) {
+					$order = wc_get_order( $tx->order_id );
+					if ( $order && ! $order->is_paid() ) {
+						$order->payment_complete( 'bp-balebot-' . $tx_id );
+						$order->add_order_note( sprintf( __( '[بله‌پی] رسید توسط ادمین بله (Chat ID: %d) تأیید شد.', 'balepay' ), $from_id ) );
+						BalePay_Notifier::send_email( 'receipt_verified', $order );
+					}
+				}
+				BalePay_Bale_Client::send_message( $chat_id, sprintf( __( '✅ رسید شماره #%d و سفارش مربوطه با موفقیت تأیید شد.', 'balepay' ), $receipt_id ) );
+			}
+		} elseif ( strpos( $data, 'bp_rejc_' ) === 0 ) {
+			$receipt_id = absint( str_replace( 'bp_rejc_', '', $data ) );
+			$tx_id = BalePay_Transactions::verify_receipt( $receipt_id, false, 0, 'رد از طریق بازوی بله' );
+			if ( $tx_id ) {
+				$tx = BalePay_Transactions::get( $tx_id );
+				if ( $tx ) {
+					$order = wc_get_order( $tx->order_id );
+					if ( $order ) {
+						$order->update_status( 'failed', sprintf( __( '[بله‌پی] رسید توسط ادمین بله (Chat ID: %d) رد شد.', 'balepay' ), $from_id ) );
+						BalePay_Notifier::send_email( 'receipt_rejected', $order );
+					}
+				}
+				BalePay_Bale_Client::send_message( $chat_id, sprintf( __( '❌ رسید شماره #%d با موفقیت رد شد.', 'balepay' ), $receipt_id ) );
+			}
 		}
 	}
 

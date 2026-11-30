@@ -19,11 +19,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BALEPAY_VERSION', '1.2.0' );
+define( 'BALEPAY_VERSION', '1.3.0' );
 define( 'BALEPAY_FILE', __FILE__ );
 define( 'BALEPAY_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BALEPAY_URL', plugin_dir_url( __FILE__ ) );
-define( 'BALEPAY_DB_VERSION', '1.2' );
+define( 'BALEPAY_DB_VERSION', '1.3' );
 
 require_once BALEPAY_PATH . 'includes/class-balepay-install.php';
 require_once BALEPAY_PATH . 'includes/class-balepay-helpers.php';
@@ -73,6 +73,9 @@ final class BalePay {
 			add_action( 'admin_notices', array( $this, 'woocommerce_missing_notice' ) );
 			return;
 		}
+
+		// لود سرویس متمرکز ارز
+		require_once BALEPAY_PATH . 'includes/class-balepay-currency.php';
 
 		BalePay_Install::maybe_upgrade();
 

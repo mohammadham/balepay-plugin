@@ -268,7 +268,7 @@ class BalePay_Gateway_CardToCard extends WC_Payment_Gateway {
 							<?php endif; ?>
 						</small><br/>
 					<?php endif; ?>
-					<small><?php echo esc_html( $card->bank ); ?></small>
+					<small>🏦 <?php echo esc_html( ! empty( $card->bank ) ? $card->bank : balepay_detect_bank( $card->card_number ) ); ?></small>
 					<?php // S2 FIX: QR داخلی (no third-party). لینک دانلود QR از endpoint احراز هویت‌شده. ?>
 					<?php if ( 'yes' === $this->get_option( 'qr_code_display' ) ) : ?>
 						<br/><img src="<?php echo esc_url( add_query_arg( array( 'balepay_qr' => $card->id, '_wpnonce' => wp_create_nonce( 'balepay_qr_' . $card->id ) ), admin_url( 'admin-ajax.php' ) ) ); ?>" alt="QR" class="balepay-qr" width="120" height="120" loading="lazy" />

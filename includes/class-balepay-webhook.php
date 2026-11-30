@@ -188,9 +188,9 @@ class BalePay_Webhook {
 
 		$att_id = BalePay_Upload_Handler::store_downloaded_receipt( $downloaded, $order );
 		if ( ! is_wp_error( $att_id ) ) {
-			BalePay_Transactions::add_receipt( $tx->id, $att_id, 0 );
+			$rc_id = BalePay_Transactions::add_receipt( $tx->id, $att_id, 0 );
 			$order->add_order_note( __( '[بله‌پی] رسید از طریق ربات بله دریافت شد.', 'balepay' ) );
-			BalePay_Notifier::notify_admin_new_receipt( $tx->id, $order );
+			BalePay_Notifier::notify_admin_new_receipt( $tx->id, $order, $rc_id );
 		}
 
 		if ( ! empty( $downloaded['path'] ) && file_exists( $downloaded['path'] ) ) {

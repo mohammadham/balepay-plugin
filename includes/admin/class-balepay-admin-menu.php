@@ -19,6 +19,7 @@ class BalePay_Admin_Menu {
 		add_action( 'admin_post_nopriv_balepay_reupload', array( $this, 'handle_frontend_reupload' ) );
 		add_action( 'admin_post_balepay_set_webhook', array( $this, 'handle_set_webhook' ) );
 		add_action( 'admin_post_balepay_delete_webhook', array( $this, 'handle_delete_webhook' ) );
+		add_action( 'admin_post_balepay_export_csv', array( $this, 'handle_export_csv' ) );
 	}
 
 	public function handle_set_webhook() {
@@ -53,6 +54,52 @@ class BalePay_Admin_Menu {
 			BalePay_LongPoller::maybe_schedule(); // فعال کردن polling جایگزین.
 			$this->redirect_with_notice( 'balepay-settings', __( 'وبهوک حذف شد؛ Long-Polling فعال گردید.', 'balepay' ) );
 		}
+	}
+
+	/**
+	 * خروجی رسمی CSV تراکنش‌های بله‌پی جهت امور مالی و حسابداری فروشگاه.
+	 */
+	public function handle_export_csv() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'اجازه دسترسی ندارید.', 'balepay' ) );
+		}
+		check_admin_referer( 'balepay_export_csv' );
+
+		global $wpdb;
+		$table = BalePay_Transactions::table_tx();
+		$rows  = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY id DESC LIMIT 5000" );
+
+		$filename = 'balepay-transactions-' . date( 'Y-m-d-His' ) . '.csv';
+
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=' . $filename );
+		header( 'Pragma: no-cache' );
+		header( 'Expires: 0' );
+
+		$out = fopen( 'php://output', 'w' );
+		// افزودن UTF-8 BOM جهت نمایش صحیح فارسی در نرم‌افزار اکسل
+		fputs( $out, "\xEF\xBB\xBF" );
+
+		fputcsv( $out, array( 'شناسه تراکنش', 'شماره سفارش', 'روش پرداخت', 'مبلغ', 'واحد پول', 'وضعیت', 'کد پیگیری', 'کارت مقصد', 'تاریخ ثبت' ) );
+
+		if ( ! empty( $rows ) ) {
+			foreach ( $rows as $r ) {
+				fputcsv( $out, array(
+					$r->id,
+					$r->order_id,
+					$r->method_id === 'balepay_wallet' ? 'کیف پول بله' : 'کارت به کارت',
+					$r->amount,
+					$r->currency,
+					balepay_status_label_fa( $r->status ),
+					$r->trace_code ?: $r->reference,
+					$r->destination_card,
+					$r->created_at,
+				) );
+			}
+		}
+
+		fclose( $out );
+		exit;
 	}
 
 	/** S6 FIX: بررسی دسترسی دفاع‌درعمق برای همه صفحات نمایش. */
@@ -407,7 +454,13 @@ class BalePay_Admin_Menu {
 		$params2 = array_merge( $params, array( $per_page, $offset ) );
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params2 ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		?>
-		<div class="wrap"><h1><?php esc_html_e( 'تراکنش‌های بله‌پی', 'balepay' ); ?></h1>
+		<div class="wrap"><h1><?php esc_html_e( 'تراکنش‌های بله‌پی', 'balepay' ); ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:15px;">
+			<input type="hidden" name="action" value="balepay_export_csv" />
+			<?php wp_nonce_field( 'balepay_export_csv' ); ?>
+			<button type="submit" class="button button-secondary"><?php esc_html_e( '📥 خروجی اکسل/CSV', 'balepay' ); ?></button>
+		</form>
+		</h1>
 		<?php $this->print_notices(); ?>
 
 		<ul class="subsubsub">

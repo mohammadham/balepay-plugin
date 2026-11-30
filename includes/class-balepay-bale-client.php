@@ -113,14 +113,9 @@ class BalePay_Bale_Client {
 			return new WP_Error( 'bale_no_provider', __( 'Provider Token تنظیم نشده.', 'balepay' ) );
 		}
 
-		$raw_total = (float) $order->get_total();
-		$currency  = strtoupper( $order->get_currency() );
-		// اگر ارز فروشگاه تومان (IRT / TOMAN) باشد به ریال (×۱۰) تبدیل شود؛ در غیر اینصورت ریال فرض می‌شود.
-		if ( in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true ) ) {
-			$amount_rials = (int) round( $raw_total * 10 );
-		} else {
-			$amount_rials = (int) round( $raw_total );
-		}
+		$raw_total    = (float) $order->get_total();
+		$currency     = $order->get_currency();
+		$amount_rials = BalePay_Currency_Converter::to_rials( $raw_total, $currency );
 
 		$params = array(
 			'chat_id'           => $chat_id,
@@ -176,14 +171,9 @@ class BalePay_Bale_Client {
 			return new WP_Error( 'bale_no_provider', __( 'Provider Token تنظیم نشده.', 'balepay' ) );
 		}
 
-		$raw_total = (float) $order->get_total();
-		$currency  = strtoupper( $order->get_currency() );
-		// اگر ارز فروشگاه تومان (IRT / TOMAN) باشد به ریال (×۱۰) تبدیل شود؛ در غیر اینصورت ریال فرض می‌شود.
-		if ( in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true ) ) {
-			$amount_rials = (int) round( $raw_total * 10 );
-		} else {
-			$amount_rials = (int) round( $raw_total );
-		}
+		$raw_total    = (float) $order->get_total();
+		$currency     = $order->get_currency();
+		$amount_rials = BalePay_Currency_Converter::to_rials( $raw_total, $currency );
 
 		$params = array(
 			'title'          => sprintf( __( 'سفارش #%d', 'balepay' ), $order->get_id() ),
@@ -251,14 +241,18 @@ class BalePay_Bale_Client {
 	 * ============================================================ */
 
 	/**
-	 * ارسال پیام متنی به کاربر.
+	 * ارسال پیام متنی به کاربر یا کانال مدیر همراه با کیبورد اینلاین (Inline Keyboard).
 	 */
-	public static function send_message( $chat_id, $text, $parse_mode = 'HTML' ) {
-		return self::api_call( 'sendMessage', array(
+	public static function send_message( $chat_id, $text, $parse_mode = 'HTML', $reply_markup = null ) {
+		$params = array(
 			'chat_id'    => $chat_id,
 			'text'       => $text,
 			'parse_mode' => $parse_mode,
-		) );
+		);
+		if ( ! empty( $reply_markup ) ) {
+			$params['reply_markup'] = is_array( $reply_markup ) ? wp_json_encode( $reply_markup ) : $reply_markup;
+		}
+		return self::api_call( 'sendMessage', $params );
 	}
 
 	/**

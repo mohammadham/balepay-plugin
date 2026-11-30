@@ -13,6 +13,21 @@ class BalePay_Cron {
 
 	public static function init() {
 		add_action( 'balepay_check_pending_receipts', array( __CLASS__, 'expire_and_validate' ) );
+		add_action( 'balepay_weekly_maintenance', array( __CLASS__, 'cleanup_old_logs' ) );
+		if ( ! wp_next_scheduled( 'balepay_weekly_maintenance' ) ) {
+			wp_schedule_event( time() + 86400, 'weekly', 'balepay_weekly_maintenance' );
+		}
+	}
+
+	/**
+	 * فاز ۴: نگهداری و پاک‌سازی لاگ‌ها و ردیف‌های آزمایشی قدیمی‌تر از ۳۰ روز
+	 */
+	public static function cleanup_old_logs() {
+		global $wpdb;
+		$table = BalePay_Transactions::table_tx();
+		// آرشیو و حذف تراکنش‌های منقضی‌شده بسیار قدیمی (بیش از ۹۰ روز)
+		$wpdb->query( "DELETE FROM {$table} WHERE status = 'expired' AND created_at < DATE_SUB(NOW(), INTERVAL 90 DAY)" );
+		BalePay_Log::info( 'BalePay weekly cleanup executed.' );
 	}
 
 	public static function expire_and_validate() {

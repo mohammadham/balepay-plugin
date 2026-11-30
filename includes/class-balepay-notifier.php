@@ -57,7 +57,7 @@ class BalePay_Notifier {
 	/**
 	 * نوتیفیکیشن مدیر هنگام دریافت رسید جدید.
 	 */
-	public static function notify_admin_new_receipt( $tx_id, WC_Order $order ) {
+	public static function notify_admin_new_receipt( $tx_id, WC_Order $order, $receipt_id = 0 ) {
 		$admin_email = get_option( 'admin_email' );
 		$subject     = sprintf( __( '[بله‌پی] رسید جدید برای سفارش #%d', 'balepay' ), $order->get_id() );
 		$body        = sprintf(
@@ -68,6 +68,35 @@ class BalePay_Notifier {
 			'BALPAY-TX-' . $tx_id
 		);
 		wp_mail( $admin_email, $subject, $body );
+
+		// اگر chat_id مدیر برای دریافت اعلان‌های بازوی بله تنظیم شده باشد
+		$admin_bale_chat = get_option( 'balepay_admin_bale_chat_id', '' );
+		if ( ! empty( $admin_bale_chat ) && $receipt_id > 0 ) {
+			$msg_text = sprintf(
+				"🔔 <b>رسید پرداخت جدید دریافت شد!</b>\n\n📦 <b>شماره سفارش:</b> #%d\n💰 <b>مبلغ فاکتور:</b> %s %s\n👤 <b>مشتری:</b> %s\n\nجهت تعیین وضعیت سفارش از دکمه‌های زیر استفاده کنید:",
+				$order->get_id(),
+				balepay_format_amount( $order->get_total() ),
+				BalePay_Currency_Converter::get_currency_label( $order->get_currency() ),
+				esc_html( $order->get_formatted_billing_full_name() )
+			);
+
+			$keyboard = array(
+				'inline_keyboard' => array(
+					array(
+						array(
+							'text'          => '✅ تأیید و تکمیل سفارش',
+							'callback_data' => 'bp_appr_' . absint( $receipt_id ),
+						),
+						array(
+							'text'          => '❌ رد رسید',
+							'callback_data' => 'bp_rejc_' . absint( $receipt_id ),
+						),
+					),
+				),
+			);
+
+			BalePay_Bale_Client::send_message( $admin_bale_chat, $msg_text, 'HTML', $keyboard );
+		}
 	}
 
 	/* ---------- Template management ---------- */

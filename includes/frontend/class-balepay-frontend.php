@@ -53,6 +53,14 @@ class BalePay_Frontend {
 					<td style="padding:6px;border:1px solid #ddd;color:#b3261e;font-weight:bold;"><?php echo esc_html( balepay_format_amount( $order->get_total() ) ); ?> <?php esc_html_e( 'ریال', 'balepay' ); ?></td></tr>
 			</table>
 			<?php endif; ?>
+			<?php
+			$timeout_mins = (int) get_option( 'balepay_payment_timeout_minutes', 60 );
+			$remaining_sec = max( 0, $timeout_mins * 60 - ( current_time( 'timestamp' ) - strtotime( $order->get_date_created() ) ) );
+			?>
+			<div id="balepay-countdown-timer" data-seconds="<?php echo esc_attr( $remaining_sec ); ?>" style="margin:12px 0;padding:10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:13px;display:inline-block;">
+				⏱️ <strong><?php esc_html_e( 'زمان باقیمانده جهت واریز وجه:', 'balepay' ); ?></strong>
+				<span class="balepay-timer-value" style="font-family:monospace;font-weight:bold;color:#b45309;font-size:15px;margin-right:6px;">--:--</span>
+			</div>
 			<p><?php esc_html_e( 'لطفاً مبلغ فوق را به صورت دقیق واریز کرده و رسید آن را در پنل کاربری بارگذاری کنید. پس از بررسی، وضعیت سفارش شما تغییر خواهد کرد.', 'balepay' ); ?></p>
 			<p><strong><?php esc_html_e( 'مهلت واریز:', 'balepay' ); ?></strong> <?php echo esc_html( (int) get_option( 'balepay_payment_timeout_minutes', 60 ) ); ?> <?php esc_html_e( 'دقیقه', 'balepay' ); ?></p>
 		</div>
