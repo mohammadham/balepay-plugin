@@ -143,12 +143,14 @@ class BalePay_Frontend {
 }
 
 /** برچسب فارسی وضعیت تراکنش. */
-function balepay_status_label_fa( $status ) {
-	$map = array(
-		'pending'  => __( 'در انتظار', 'balepay' ),
-		'verified' => __( 'تأییدشده', 'balepay' ),
-		'rejected' => __( 'ردشده', 'balepay' ),
-		'expired'  => __( 'منقضی', 'balepay' ),
-	);
-	return $map[ $status ] ?? ucfirst( $status );
+if ( ! function_exists( 'balepay_status_label_fa' ) ) {
+	function balepay_status_label_fa( $status ) {
+		$map = array(
+			'pending'  => __( 'در انتظار', 'balepay' ),
+			'verified' => __( 'تأییدشده', 'balepay' ),
+			'rejected' => __( 'ردشده', 'balepay' ),
+			'expired'  => __( 'منقضی', 'balepay' ),
+		);
+		return $map[ $status ] ?? ucfirst( $status );
+	}
 }
