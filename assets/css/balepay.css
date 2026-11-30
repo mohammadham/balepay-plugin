@@ -1,0 +1,10 @@
+.balepay-cards-list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.balepay-card-option { border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
+.balepay-card-option:hover { border-color: #7c5cff; }
+.balepay-card-option.single { cursor: default; }
+.balepay-card-meta code { font-size: 15px; letter-spacing: 1px; background: #f6f6f6; padding: 2px 6px; border-radius: 4px; }
+.balepay-error { color: #b3261e; font-weight: bold; }
+.balepay-thanks { background: #f4f0ff; border: 1px solid #d9ccff; border-radius: 8px; padding: 14px 18px; margin-top: 12px; }
+.balepay-status-onhold { background: #fff8e6; border-color: #ffe0a3; }
+[dir="rtl"] .balepay-card-option { text-align: right; }
+@media (min-width: 600px) { .balepay-cards-list { flex-direction: row; flex-wrap: wrap; } .balepay-card-option { flex: 1 1 260px; } }
