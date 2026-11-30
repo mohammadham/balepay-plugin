@@ -13,8 +13,19 @@ class BalePay_LongPoller {
 	const OFFSET_OPTION = 'balepay_last_update_offset';
 
 	public static function init() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_cron_interval' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'poll' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_schedule' ) );
+	}
+
+	public static function add_cron_interval( $schedules ) {
+		if ( ! isset( $schedules['balepay_30sec'] ) ) {
+			$schedules['balepay_30sec'] = array(
+				'interval' => 30,
+				'display'  => __( 'هر ۳۰ ثانیه (بله‌پی)', 'balepay' ),
+			);
+		}
+		return $schedules;
 	}
 
 	/** ثبت رویداد CRON اگر بله API کانفیگ است و وبهوک فعال نیست. */

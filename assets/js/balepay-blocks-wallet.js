@@ -15,15 +15,11 @@
 			data.description ? el('p', null, data.description) : null,
 			data.instructions ? el('div', { className: 'balepay-blocks-instructions', dangerouslySetInnerHTML: { __html: data.instructions } }) : null,
 			el('p', { className: 'form-row form-row-wide' },
-				el('label', null, 'شماره موبایل بله '),
+				el('label', null, 'شماره موبایل ثبت‌شده در بله '),
 				el('input', { type: 'tel', name: 'balepay_wallet_phone', required: true, pattern: '^09[0-9]{9}$', placeholder: '09xxxxxxxxx', maxLength: 11 })
 			),
-			el('p', { className: 'form-row form-row-wide' },
-				el('label', null, 'رمز دوم (PIN) کیف پول '),
-				el('input', { type: 'password', name: 'balepay_wallet_pin', required: true, autoComplete: 'off', maxLength: 20 })
-			),
 			el('p', { className: 'notice-info' },
-				el('small', null, '⚠️ رمز عبور ذخیره نمی‌شود. در نسخه آزاد، سفارش در حالت «در انتظار» باقی می‌ماند.')
+				el('small', null, 'فاکتور پرداخت به حساب بله شما ارسال می‌گردد و پس از تأیید در بله، سفارش شما نهایی می‌شود.')
 			)
 		);
 	}

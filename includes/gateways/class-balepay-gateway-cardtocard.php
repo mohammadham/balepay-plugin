@@ -50,17 +50,19 @@ class BalePay_Gateway_CardToCard extends WC_Payment_Gateway {
 
 		if ( ! $card_id || ! wp_verify_nonce( $nonce, 'balepay_qr_' . $card_id ) ) {
 			status_header( 403 );
+			nocache_headers();
 			exit;
 		}
 		$card = BalePay_Cards::get( $card_id );
 		if ( ! $card || ! $card->enabled ) {
 			status_header( 404 );
+			nocache_headers();
 			exit;
 		}
 
 		$data = (string) $card->card_number; // فقط برای رندر محلی؛ از سرور بیرون نمی‌رود.
 		header( 'Content-Type: image/png' );
-		header( 'Cache-Control: private, max-age=3600' );
+		header( 'Cache-Control: private, no-transform, max-age=300' );
 
 		echo balepay_generate_qr_png( $data, 120 ); // تابع کمکی زیر.
 		exit;

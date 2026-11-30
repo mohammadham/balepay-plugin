@@ -24,14 +24,24 @@ class BalePay_Bale_Client {
 	const BASE_URL = 'https://tapi.bale.ai/bot%s/%s';
 	const FILE_URL = 'https://tapi.bale.ai/file/bot%s/%s';
 
-	/** دریافت bot token از تنظیمات. */
+	/** دریافت bot token از تنظیمات (با رمزگشایی در صورت نیاز). */
 	private static function get_bot_token() {
-		return trim( (string) get_option( 'balepay_bot_token', '' ) );
+		$raw = trim( (string) get_option( 'balepay_bot_token', '' ) );
+		if ( empty( $raw ) ) {
+			return '';
+		}
+		$decrypted = self::decrypt_sensitive( $raw );
+		return is_string( $decrypted ) ? $decrypted : $raw;
 	}
 
-	/** دریافت provider_token (توکن کیف پول) از تنظیمات. */
+	/** دریافت provider_token (توکن کیف پول) از تنظیمات (با رمزگشایی در صورت نیاز). */
 	private static function get_provider_token() {
-		return trim( (string) get_option( 'balepay_provider_token', '' ) );
+		$raw = trim( (string) get_option( 'balepay_provider_token', '' ) );
+		if ( empty( $raw ) ) {
+			return '';
+		}
+		$decrypted = self::decrypt_sensitive( $raw );
+		return is_string( $decrypted ) ? $decrypted : $raw;
 	}
 
 	/** آیا API بله کانفیگ شده است؟ */
@@ -103,7 +113,14 @@ class BalePay_Bale_Client {
 			return new WP_Error( 'bale_no_provider', __( 'Provider Token تنظیم نشده.', 'balepay' ) );
 		}
 
-		$amount_rials = (int) round( (float) $order->get_total() );
+		$raw_total = (float) $order->get_total();
+		$currency  = strtoupper( $order->get_currency() );
+		// اگر ارز فروشگاه تومان (IRT / TOMAN) باشد به ریال (×۱۰) تبدیل شود؛ در غیر اینصورت ریال فرض می‌شود.
+		if ( in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true ) ) {
+			$amount_rials = (int) round( $raw_total * 10 );
+		} else {
+			$amount_rials = (int) round( $raw_total );
+		}
 
 		$params = array(
 			'chat_id'           => $chat_id,
@@ -159,7 +176,14 @@ class BalePay_Bale_Client {
 			return new WP_Error( 'bale_no_provider', __( 'Provider Token تنظیم نشده.', 'balepay' ) );
 		}
 
-		$amount_rials = (int) round( (float) $order->get_total() );
+		$raw_total = (float) $order->get_total();
+		$currency  = strtoupper( $order->get_currency() );
+		// اگر ارز فروشگاه تومان (IRT / TOMAN) باشد به ریال (×۱۰) تبدیل شود؛ در غیر اینصورت ریال فرض می‌شود.
+		if ( in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true ) ) {
+			$amount_rials = (int) round( $raw_total * 10 );
+		} else {
+			$amount_rials = (int) round( $raw_total );
+		}
 
 		$params = array(
 			'title'          => sprintf( __( 'سفارش #%d', 'balepay' ), $order->get_id() ),
@@ -398,12 +422,16 @@ class BalePay_Bale_Client {
 	 * ⚠️ فقط در حالت sandbox استفاده شود.
 	 */
 	public static function validate_provider_token() {
-		if ( ! self::is_configured() ) {
-			return new WP_Error( 'bale_not_configured', __( 'Bot Token تنظیم نشده.', 'balepay' ) );
-		}
 		$pt = self::get_provider_token();
 		if ( empty( $pt ) ) {
 			return new WP_Error( 'bale_no_provider', __( 'Provider Token خالی است.', 'balepay' ) );
+		}
+		// پشتیبانی از توکن شبیه‌ساز رسمی بله مطابق docs.bale.ai
+		if ( $pt === 'WALLET-TEST-1111111111111111' ) {
+			return array( 'valid' => true, 'sandbox' => true );
+		}
+		if ( ! self::is_configured() ) {
+			return new WP_Error( 'bale_not_configured', __( 'Bot Token تنظیم نشده.', 'balepay' ) );
 		}
 		// تست ساده: تلاش برای ساخت لینک با مبلغ ۱ ریال.
 		$mock_order = new stdClass();

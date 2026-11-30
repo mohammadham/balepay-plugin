@@ -110,7 +110,9 @@ class BalePay_Frontend {
 			return;
 		}
 		?>
-		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( home_url( '/?balepay_reupload=' . $tx->id ) ); ?>">
+		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="balepay_reupload" />
+			<input type="hidden" name="balepay_tx_id" value="<?php echo esc_attr( $tx->id ); ?>" />
 			<?php wp_nonce_field( 'balepay_reupload_' . $tx->id, 'balepay_reupload_nonce' ); ?>
 			<p>
 				<label for="balepay_reupload_file"><?php esc_html_e( 'آپلود رسید واریز', 'balepay' ); ?>:</label>

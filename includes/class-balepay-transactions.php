@@ -214,6 +214,38 @@ class BalePay_Transactions {
 		return $row ? (int) $row->transaction_id : 0;
 	}
 
+	/**
+	 * دریافت تراکنش بر اساس شناسه اصلی (Primary Key).
+	 * نام مستعار get_by_id برای جلوگیری از خطای Fatal call to undefined method.
+	 *
+	 * @param int $tx_id
+	 * @return object|null
+	 */
+	public static function get( $tx_id ) {
+		return self::get_by_id( $tx_id );
+	}
+
+	/**
+	 * یافتن تراکنش معلق برای یک شناسه چت کاربری بله.
+	 * در فرآیند ارسال فیش از طریق ربات کاربرد دارد.
+	 *
+	 * @param int $chat_id
+	 * @return object|null
+	 */
+	public static function find_pending_by_bale_chat( $chat_id ) {
+		global $wpdb;
+		$table = self::table_tx();
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT t.* FROM {$table} t 
+				 INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = t.order_id AND pm.meta_key = '_balepay_bale_chat_id' AND pm.meta_value = %s
+				 WHERE t.status = %s ORDER BY t.id DESC LIMIT 1",
+				(string) $chat_id,
+				self::STATUS_PENDING
+			)
+		);
+	}
+
 	/* ---------- Re-validation ---------- */
 
 	/**

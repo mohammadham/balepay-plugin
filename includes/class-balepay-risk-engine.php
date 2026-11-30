@@ -18,7 +18,7 @@ class BalePay_Risk_Engine {
 
 	/**
 	 * @param WC_Order|null $order
-	 * @param int           $declared_amount واحد smallest (ریال×100 یا ریال بسته به تنظیمات)
+	 * @param int           $declared_amount مبلغ اعلامی به ریال
 	 * @param array         $context اطلاعات اضافی (IP, user_id, ...)
 	 * @return array { score:int, reject:bool, reason:string, factors:array }
 	 */
@@ -37,9 +37,14 @@ class BalePay_Risk_Engine {
 		}
 
 		// ۲) مغایرت مبلغ.
-		// S-MED FIX: بله total_amount را به ریالِ صحیح می‌گیرد (بدون ×۱۰۰)؛ اینجا هم ریال خام.
-		$order_total = (int) round( (float) $order->get_total() );
-		if ( $declared_amount > 0 && abs( $order_total - $declared_amount ) > 1 ) {
+		// بله total_amount را همیشه به ریال می‌گیرد. اگر ارز فروشگاه تومان باشد تبدیل می‌شود.
+		$raw_total = (float) $order->get_total();
+		$currency  = strtoupper( $order->get_currency() );
+		$order_total_rials = in_array( $currency, array( 'IRT', 'TOMAN', 'TMN' ), true )
+			? (int) round( $raw_total * 10 )
+			: (int) round( $raw_total );
+
+		if ( $declared_amount > 0 && abs( $order_total_rials - $declared_amount ) > 1 ) {
 			$score += 60;
 			$factors['amount_mismatch'] = 60;
 		}

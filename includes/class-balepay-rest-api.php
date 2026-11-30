@@ -99,9 +99,13 @@ class BalePay_REST_API {
 
 	/** وبهوک از سرویس بله با احراز امضای HMAC-SHA256. */
 	public static function handle_bale_webhook( WP_REST_Request $request ) {
-		$body_raw = $request->get_body();
+		$body_raw         = $request->get_body();
 		$signature_header = $request->get_header( 'x_bale_signature' );
-		$secret = get_option( 'balepay_webhook_secret', '' );
+		$secret_raw       = get_option( 'balepay_webhook_secret', '' );
+		$secret           = BalePay_Bale_Client::decrypt_sensitive( $secret_raw );
+		if ( ! is_string( $secret ) || empty( $secret ) ) {
+			$secret = $secret_raw;
+		}
 
 		if ( ! $secret || ! $signature_header ) {
 			BalePay_Log::warning( 'Webhook rejected: missing secret or signature.' );
@@ -173,8 +177,10 @@ class BalePay_REST_API {
 			if ( $order ) {
 				if ( $approve ) {
 					$order->payment_complete( 'bp-rest-' . $tx_id );
+					BalePay_Notifier::send_email( 'receipt_verified', $order, array( 'note' => $note ) );
 				} else {
 					$order->update_status( 'failed', '[بله‌پی] رسید رد شد از طریق API.' );
+					BalePay_Notifier::send_email( 'receipt_rejected', $order, array( 'note' => $note ) );
 				}
 			}
 		}

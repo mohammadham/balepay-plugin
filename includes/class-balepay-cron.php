@@ -36,6 +36,7 @@ class BalePay_Cron {
 			$order = wc_get_order( (int) $row->order_id );
 			if ( $order && $order->has_status( 'on-hold' ) ) {
 				$order->update_status( 'cancelled', __( '[بله‌پی] مهلت پرداخت به پایان رسید.', 'balepay' ) );
+				BalePay_Notifier::send_email( 'order_cancelled_timeout', $order );
 			}
 			BalePay_Log::info( "Tx #{$row->id} auto-expired." );
 		}

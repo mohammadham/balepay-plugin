@@ -33,9 +33,13 @@ class BalePay_Webhook {
 	}
 
 	public static function handle( WP_REST_Request $request ) {
-		// بررسی امضای امنیتی (secret_token).
+		// بررسی امضای امنیتی (secret_token) با پشتیبانی از هر دو حالت خام و رمزنگاری‌شده در دیتابیس.
 		$provided_secret = $request->get_header( 'X-Bale-Secret-Token' );
-		$configured      = get_option( 'balepay_webhook_secret', '' );
+		$configured_raw  = get_option( 'balepay_webhook_secret', '' );
+		$configured      = BalePay_Bale_Client::decrypt_sensitive( $configured_raw );
+		if ( ! is_string( $configured ) || empty( $configured ) ) {
+			$configured = $configured_raw;
+		}
 
 		if ( empty( $configured ) || empty( $provided_secret ) || ! hash_equals( $configured, $provided_secret ) ) {
 			BalePay_Log::warning( 'Webhook rejected: invalid or missing secret token.' );
@@ -189,7 +193,9 @@ class BalePay_Webhook {
 			BalePay_Notifier::notify_admin_new_receipt( $tx->id, $order );
 		}
 
-		@unlink( $downloaded['path'] );
+		if ( ! empty( $downloaded['path'] ) && file_exists( $downloaded['path'] ) ) {
+			@unlink( $downloaded['path'] );
+		}
 	}
 
 	/* ---------- Payload → Order resolver ---------- */

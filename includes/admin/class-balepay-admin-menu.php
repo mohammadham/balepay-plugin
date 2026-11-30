@@ -16,6 +16,7 @@ class BalePay_Admin_Menu {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_init', array( $this, 'handle_actions' ) );
 		add_action( 'admin_post_balepay_reupload', array( $this, 'handle_frontend_reupload' ) );
+		add_action( 'admin_post_nopriv_balepay_reupload', array( $this, 'handle_frontend_reupload' ) );
 		add_action( 'admin_post_balepay_set_webhook', array( $this, 'handle_set_webhook' ) );
 		add_action( 'admin_post_balepay_delete_webhook', array( $this, 'handle_delete_webhook' ) );
 	}
@@ -27,7 +28,7 @@ class BalePay_Admin_Menu {
 		check_admin_referer( 'balepay_set_webhook' );
 
 		$url    = rest_url( 'balepay/v1/webhook' );
-		$secret = trim( (string) get_option( 'balepay_webhook_secret', '' ) );
+		$secret = trim( (string) BalePay_Bale_Client::decrypt_sensitive( get_option( 'balepay_webhook_secret', '' ) ) );
 		$result = BalePay_Bale_Client::set_webhook( $url, $secret );
 
 		if ( is_wp_error( $result ) ) {
@@ -77,8 +78,7 @@ class BalePay_Admin_Menu {
 		add_submenu_page( 'balepay', __( 'داشبورد', 'balepay' ), __( 'داشبورد', 'balepay' ), $cap, 'balepay', array( $this, 'render_dashboard_page' ) );
 		add_submenu_page( 'balepay', __( 'تراکنش‌ها', 'balepay' ), __( 'تراکنش‌ها', 'balepay' ), $cap, 'balepay-transactions', array( $this, 'render_transactions_page' ) );
 		add_submenu_page( 'balepay', __( 'کارت‌های مقصد', 'balepay' ), __( 'کارت‌های مقصد', 'balepay' ), $cap, 'balepay-cards', array( $this, 'render_cards_page' ) );
-		add_submenu_page( 'balepay', __( 'تنظیمات API بله', 'balepay' ), __( 'API بله', 'balepay' ), $cap, 'balepay-api', array( $this, 'render_api_settings_page' ) );
-		add_submenu_page( 'balepay', __( 'تنظیمات API', 'balepay' ), __( 'تنظیمات API', 'balepay' ), $cap, 'balepay-settings', array( $this, 'render_settings_page' ) );
+		add_submenu_page( 'balepay', __( 'تنظیمات بله‌پی', 'balepay' ), __( 'تنظیمات افزونه', 'balepay' ), $cap, 'balepay-settings', array( $this, 'render_settings_page' ) );
 		add_submenu_page( 'balepay', __( 'لاگ سیستم', 'balepay' ), __( 'لاگ سیستم', 'balepay' ), $cap, 'balepay-logs', array( $this, 'render_logs_page' ) );
 	}
 
@@ -225,8 +225,10 @@ class BalePay_Admin_Menu {
 			if ( $approved ) {
 				$order->payment_complete( 'bp-' . $tx_id );
 				$order->add_order_note( sprintf( __( '[بله‌پی] رسید تأیید شد توسط کاربر #%d. %s', 'balepay' ), get_current_user_id(), $note ) );
+				BalePay_Notifier::send_email( 'receipt_verified', $order, array( 'note' => $note ) );
 			} else {
 				$order->update_status( 'failed', sprintf( __( '[بله‌پی] رسید رد شد توسط کاربر #%d. دلیل: %s', 'balepay' ), get_current_user_id(), $note ) );
+				BalePay_Notifier::send_email( 'receipt_rejected', $order, array( 'note' => $note ) );
 			}
 		}
 
@@ -246,6 +248,8 @@ class BalePay_Admin_Menu {
 					$order = wc_get_order( $tx->order_id );
 					if ( $order && ! $order->is_paid() ) {
 						$order->payment_complete( 'bp-bulk-' . $tx_id );
+						$order->add_order_note( sprintf( __( '[بله‌پی] رسید در تأیید دسته‌جمعی تأیید شد توسط کاربر #%d.', 'balepay' ), get_current_user_id() ) );
+						BalePay_Notifier::send_email( 'receipt_verified', $order );
 					}
 				}
 				$count++;
@@ -276,10 +280,22 @@ class BalePay_Admin_Menu {
 	}
 
 	private function do_save_api() {
-		update_option( 'balepay_bot_token', sanitize_text_field( wp_unslash( $_POST['bot_token'] ?? '' ) ) );
-		update_option( 'balepay_provider_token', sanitize_text_field( wp_unslash( $_POST['provider_token'] ?? '' ) ) );
-		update_option( 'balepay_webhook_secret', sanitize_text_field( wp_unslash( $_POST['webhook_secret'] ?? '' ) ) );
-		$this->redirect_with_notice( 'balepay-api', __( 'تنظیمات API بله ذخیره شد.', 'balepay' ) );
+		$raw_bot      = sanitize_text_field( wp_unslash( $_POST['bot_token'] ?? '' ) );
+		$raw_provider = sanitize_text_field( wp_unslash( $_POST['provider_token'] ?? '' ) );
+		$raw_secret   = sanitize_text_field( wp_unslash( $_POST['webhook_secret'] ?? '' ) );
+
+		// اگر کاربر مقدار جدیدی وارد کرده باشد، رمزنگاری AES-256 می‌شود؛ در غیر اینصورت مقدار قبلی حفظ می‌شود.
+		if ( ! empty( $raw_bot ) ) {
+			update_option( 'balepay_bot_token', BalePay_Settings_Page::encrypt_sensitive_option( $raw_bot ) );
+		}
+		if ( ! empty( $raw_provider ) ) {
+			update_option( 'balepay_provider_token', BalePay_Settings_Page::encrypt_sensitive_option( $raw_provider ) );
+		}
+		if ( ! empty( $raw_secret ) ) {
+			update_option( 'balepay_webhook_secret', BalePay_Settings_Page::encrypt_sensitive_option( $raw_secret ) );
+		}
+
+		$this->redirect_with_notice( 'balepay-api', __( 'تنظیمات API بله با رمزنگاری ایمن ذخیره شد.', 'balepay' ) );
 	}
 
 	private function do_test_api() {
@@ -293,14 +309,14 @@ class BalePay_Admin_Menu {
 	}
 
 	private function do_set_webhook() {
-		$secret = trim( (string) get_option( 'balepay_webhook_secret', '' ) );
-		$url    = rest_url( 'balepay/v1/webhook/bale' );
+		$secret = trim( (string) BalePay_Bale_Client::decrypt_sensitive( get_option( 'balepay_webhook_secret', '' ) ) );
+		$url    = rest_url( 'balepay/v1/webhook' );
 		$result = BalePay_Bale_Client::set_webhook( $url, $secret );
 		if ( is_wp_error( $result ) ) {
 			$this->redirect_with_notice( 'balepay-api', __( 'خطای ثبت وبهوک: ', 'balepay' ) . $result->get_error_message(), true );
 			return;
 		}
-		$this->redirect_with_notice( 'balepay-api', __( 'وبهوک با موفقیت ثبت شد.', 'balepay' ) );
+		$this->redirect_with_notice( 'balepay-api', __( 'وبهوک رسمی با موفقیت نزد سرور بله ثبت شد.', 'balepay' ) );
 	}
 
 	private function redirect_with_notice( $page_slug, $msg, $error = false ) {
@@ -402,15 +418,17 @@ class BalePay_Admin_Menu {
 			<li><a href="<?php echo esc_url( add_query_arg( array( 'page' => 'balepay-transactions', 'status' => 'expired' ), admin_url( 'admin.php' ) ) ); ?>" <?php echo $status_filter === 'expired' ? 'class="current"' : ''; ?>><?php esc_html_e( 'منقضی', 'balepay' ); ?></a></li>
 		</ul>
 
+		<form method="post" id="bp-transactions-form">
 		<?php if ( $status_filter === 'pending' && ! empty( $rows ) ) : ?>
-		<form method="post" style="margin-bottom:10px;">
+		<div style="margin:10px 0;">
 			<?php wp_nonce_field( 'bp_bulk_verify' ); ?>
 			<input type="hidden" name="balepay_action" value="bulk_verify" />
 			<button type="submit" class="button button-secondary"><?php esc_html_e( 'تأیید دسته‌جمعی رسیدهای انتخاب‌شده', 'balepay' ); ?></button>
-		</form>
+		</div>
 		<?php endif; ?>
 
 		<?php $this->render_transactions_table( $rows, true ); ?>
+		</form>
 
 		<?php
 		$total_pages = ceil( $total_rows / $per_page );
@@ -475,13 +493,8 @@ class BalePay_Admin_Menu {
 							<a href="#bp-receipts-<?php echo esc_attr( $r->id ); ?>" class="button button-small toggle-receipts" data-target="bp-receipts-<?php echo esc_attr( $r->id ); ?>"><?php esc_html_e( 'رسیدها', 'balepay' ); ?> (<?php echo count( $receipts ); ?>)</a>
 						<?php endif; ?>
 						<?php if ( $r->status === 'pending' && ! empty( $receipts ) ) : ?>
-							<form method="post" action="" style="display:inline-block;margin-right:4px;">
-								<?php wp_nonce_field( 'bp_verify_' . $receipts[0]->id ); ?>
-								<input type="hidden" name="balepay_action" value="verify_receipt" />
-								<input type="hidden" name="receipt_id" value="<?php echo esc_attr( $receipts[0]->id ); ?>" />
-								<button class="button button-primary button-small"><?php esc_html_e( 'تأیید', 'balepay' ); ?></button>
-							</form>
-							<form method="post" action="" style="display:inline-block;">
+							<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'balepay_action' => 'verify_receipt', 'receipt_id' => $receipts[0]->id ), admin_url( 'admin.php?page=balepay-transactions' ) ), 'bp_verify_' . $receipts[0]->id ) ); ?>" class="button button-primary button-small"><?php esc_html_e( 'تأیید', 'balepay' ); ?></a>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=balepay-transactions' ) ); ?>" style="display:inline-block;margin-right:4px;">
 								<?php wp_nonce_field( 'bp_reject_' . $receipts[0]->id ); ?>
 								<input type="hidden" name="balepay_action" value="reject_receipt" />
 								<input type="hidden" name="receipt_id" value="<?php echo esc_attr( $receipts[0]->id ); ?>" />

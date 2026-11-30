@@ -142,6 +142,12 @@ class BalePay_Settings_Page {
 		if ( '' === $value ) {
 			return '';
 		}
+		// اگر ورودی خود به نظر می‌رسد از قبل base64 رمزنگاری‌شده است یا بدون تغییر مانده، دوباره رمز نکن
+		$dec = BalePay_Bale_Client::decrypt_sensitive( $value );
+		if ( $dec !== $value && ! empty( $dec ) ) {
+			// قبلاً به شکل معتبر رمز شده است
+			return $value;
+		}
 		return BalePay_Bale_Client::encrypt_sensitive( $value );
 	}
 

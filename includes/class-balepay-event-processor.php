@@ -164,7 +164,7 @@ class BalePay_Event_Processor {
 			BalePay_Notifier::send_to_bale_user( $from_chat_id, 'receipt_uploaded', $order );
 		}
 
-		if ( ! empty( $downloaded['path'] ) ) {
+		if ( ! empty( $downloaded['path'] ) && file_exists( $downloaded['path'] ) ) {
 			@unlink( $downloaded['path'] );
 		}
 	}
