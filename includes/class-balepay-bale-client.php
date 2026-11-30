@@ -62,7 +62,7 @@ class BalePay_Bale_Client {
 			return new WP_Error( 'bale_not_configured', __( 'Bot Token بله تنظیم نشده است.', 'balepay' ) );
 		}
 
-		$url = sprintf( self::BASE_URL, rawurlencode( $token ), rawurlencode( $method ) );
+		$url = sprintf( 'https://tapi.bale.ai/bot%s/%s', $token, $method );
 
 		$args = array(
 			'timeout'   => 15,
@@ -289,7 +289,7 @@ class BalePay_Bale_Client {
 		}
 
 		$token = self::get_bot_token();
-		$url   = sprintf( self::FILE_URL, rawurlencode( $token ), rawurlencode( $file_info['file_path'] ) );
+		$url   = sprintf( 'https://tapi.bale.ai/file/bot%s/%s', $token, $file_info['file_path'] );
 
 		// دانلود با timeout مناسب.
 		$response = wp_remote_get( $url, array(

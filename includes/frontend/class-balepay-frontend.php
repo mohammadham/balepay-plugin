@@ -61,7 +61,17 @@ class BalePay_Frontend {
 				⏱️ <strong><?php esc_html_e( 'زمان باقیمانده جهت واریز وجه:', 'balepay' ); ?></strong>
 				<span class="balepay-timer-value" style="font-family:monospace;font-weight:bold;color:#b45309;font-size:15px;margin-right:6px;">--:--</span>
 			</div>
-			<p><?php esc_html_e( 'لطفاً مبلغ فوق را به صورت دقیق واریز کرده و رسید آن را در پنل کاربری بارگذاری کنید. پس از بررسی، وضعیت سفارش شما تغییر خواهد کرد.', 'balepay' ); ?></p>
+			<?php
+			$bot_name = get_option( 'balepay_bot_username', '' );
+			if ( ! empty( $bot_name ) ) :
+			?>
+			<div style="margin:10px 0;">
+				<a href="<?php echo esc_url( 'https://ble.ir/' . ltrim( $bot_name, '@' ) . '?start=pay_' . $order->get_id() ); ?>" target="_blank" class="button" style="background:#059669;color:#fff;border-radius:6px;text-decoration:none;padding:8px 16px;display:inline-flex;align-items:center;gap:6px;">
+					💬 <?php esc_html_e( 'ارسال فیش و پیگیری در پیام‌رسان بله', 'balepay' ); ?>
+				</a>
+			</div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'لطفاً مبلغ فوق را به صورت دقیق واریز کرده و رسید آن را در پنل کاربری یا از طریق دکمه فوق در پیام‌رسان بله ارسال فرمایید.', 'balepay' ); ?></p>
 			<p><strong><?php esc_html_e( 'مهلت واریز:', 'balepay' ); ?></strong> <?php echo esc_html( (int) get_option( 'balepay_payment_timeout_minutes', 60 ) ); ?> <?php esc_html_e( 'دقیقه', 'balepay' ); ?></p>
 		</div>
 		<?php

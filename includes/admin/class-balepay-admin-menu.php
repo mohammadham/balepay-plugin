@@ -352,7 +352,10 @@ class BalePay_Admin_Menu {
 			return;
 		}
 		$name = $result['username'] ?? 'unknown';
-		$this->redirect_with_notice( 'balepay-api', sprintf( __( 'ربات متصل است: @%s', 'balepay' ), $name ) );
+		if ( ! empty( $name ) && $name !== 'unknown' ) {
+			update_option( 'balepay_bot_username', '@' . ltrim( $name, '@' ) );
+		}
+		$this->redirect_with_notice( 'balepay-api', sprintf( __( 'ربات متصل است: @%s (ذخیره شد)', 'balepay' ), $name ) );
 	}
 
 	private function do_set_webhook() {

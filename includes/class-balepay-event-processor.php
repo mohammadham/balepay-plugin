@@ -125,6 +125,31 @@ class BalePay_Event_Processor {
 	}
 
 	private static function handle_message( $message ) {
+		$from_chat_id = isset( $message['chat']['id'] ) ? absint( $message['chat']['id'] ) : 0;
+		$text         = isset( $message['text'] ) ? trim( (string) $message['text'] ) : '';
+
+		// پشتیبانی از دستور دیپ‌لینک: /start pay_123
+		if ( ! empty( $text ) && strpos( $text, '/start' ) === 0 && $from_chat_id > 0 ) {
+			if ( preg_match( '/^\/start\s+pay_(\d+)$/', $text, $matches ) ) {
+				$order_id = absint( $matches[1] );
+				$order    = wc_get_order( $order_id );
+				if ( $order ) {
+					// اتصال شناسه چت بله مشتری به متادیتا سفارش جهت ردیابی دریافت فیش بعدی
+					$order->update_meta_data( '_balepay_bale_chat_id', (string) $from_chat_id );
+					$order->save();
+
+					$reply = sprintf(
+						"👋 <b>سلام %s عزیز!</b>\n\nسفارش شماره #%d شما در سیستم شناسایی شد.\n💰 مبلغ قابل پرداخت: <b>%s ریال</b>\n\n📌 لطفاً پس از واریز به یکی از کارت‌های فروشگاه، عکس رسید واریز را همینجا ارسال فرمایید تا به صورت خودکار بررسی گردد.",
+						esc_html( $order->get_billing_first_name() ?: 'مشتری' ),
+						$order->get_id(),
+						balepay_format_amount( $order->get_total() )
+					);
+					BalePay_Bale_Client::send_message( $from_chat_id, $reply );
+					return;
+				}
+			}
+		}
+
 		if ( empty( $message['photo'] ) && empty( $message['document'] ) ) {
 			return;
 		}
@@ -181,6 +206,14 @@ class BalePay_Event_Processor {
 		$chat_id = isset( $cb['message']['chat']['id'] ) ? absint( $cb['message']['chat']['id'] ) : 0;
 
 		if ( empty( $data ) ) {
+			return;
+		}
+
+		// اعتبارسنجی امنیتی: فقط Chat ID مجاز مدیر حق کلیک روی دکمه‌های تأیید/رد را دارد
+		$admin_bale_chat = trim( (string) get_option( 'balepay_admin_bale_chat_id', '' ) );
+		if ( ! empty( $admin_bale_chat ) && (string) $from_id !== $admin_bale_chat && (string) $chat_id !== $admin_bale_chat ) {
+			BalePay_Log::warning( "Unauthorized callback click by Bale user ID {$from_id} on {$data}" );
+			BalePay_Bale_Client::send_message( $chat_id, __( '⛔ شما دسترسی مدیریت این فروشگاه را ندارید.', 'balepay' ) );
 			return;
 		}
 
@@ -245,11 +278,11 @@ class BalePay_Event_Processor {
 		return $row ? wc_get_order( absint( $row->order_id ) ) : null;
 	}
 
-	private static function already_processed( $update_id ) {
+	public static function already_processed( $update_id ) {
 		return (bool) get_transient( 'balepay_upd_' . $update_id );
 	}
 
-	private static function mark_processed( $update_id ) {
+	public static function mark_processed( $update_id ) {
 		// S-MED FIX: TTL بلندتر از دوره نگهداری آپدیت‌ها (۲۴ ساعت) تا پردازش تکراری نشود.
 		set_transient( 'balepay_upd_' . $update_id, 1, DAY_IN_SECONDS + 3600 );
 	}

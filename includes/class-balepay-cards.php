@@ -106,7 +106,11 @@ class BalePay_Cards {
 
 	public static function delete( $id ) {
 		global $wpdb;
-		$wpdb->delete( self::table(), array( 'id' => absint( $id ) ) );
+		// بررسی دسترسی دفاع‌درعمق برای حذف کارت
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return false;
+		}
+		return (bool) $wpdb->delete( self::table(), array( 'id' => absint( $id ) ) );
 	}
 
 	/* ---- Validation Helpers ---- */

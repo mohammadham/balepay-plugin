@@ -31,6 +31,14 @@ class BalePay_Settings_Page {
 			'sanitize_callback' => array( $this, 'sanitize_checkbox' ),
 			'default'           => 'no',
 		) );
+		register_setting( 'balepay_api_group', 'balepay_bot_username', array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+		) );
+		register_setting( 'balepay_api_group', 'balepay_admin_bale_chat_id', array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+		) );
 		register_setting( 'balepay_api_group', 'balepay_safir_client_id', array(
 			'type'              => 'string',
 			'sanitize_callback' => 'sanitize_text_field',
@@ -52,6 +60,7 @@ class BalePay_Settings_Page {
 		add_settings_field( 'balepay_provider_token', __( 'Provider Token (کیف پول)', 'balepay' ), array( $this, 'field_provider_token' ), 'balepay-settings', 'balepay_bale_api' );
 		add_settings_field( 'balepay_webhook_secret', __( 'Webhook Secret Token', 'balepay' ), array( $this, 'field_webhook_secret' ), 'balepay-settings', 'balepay_bale_api' );
 		add_settings_field( 'balepay_use_webhook', __( 'استفاده از Webhook', 'balepay' ), array( $this, 'field_use_webhook' ), 'balepay-settings', 'balepay_bale_api' );
+		add_settings_field( 'balepay_bot_username', __( 'نام کاربری ربات بله (بدون @)', 'balepay' ), array( $this, 'field_bot_username' ), 'balepay-settings', 'balepay_bale_api' );
 		add_settings_field( 'balepay_admin_bale_chat_id', __( 'شناسه چت یا کانال مدیر در بله', 'balepay' ), array( $this, 'field_admin_bale_chat' ), 'balepay-settings', 'balepay_bale_api' );
 
 		// Section: Safir OTP.
@@ -108,6 +117,14 @@ class BalePay_Settings_Page {
 			esc_html__( 'فعال (نیازمند HTTPS معتبر). اگر غیرفعال باشد، Long-Polling جایگزین استفاده می‌شود.', 'balepay' )
 		);
 		echo '<p class="description">' . esc_html__( 'بله فقط پورت‌های ۴۴۳ و ۸۸ را پشتیبانی می‌کند.', 'balepay' ) . '</p>';
+	}
+
+	public function field_bot_username() {
+		printf(
+			'<input type="text" name="balepay_bot_username" value="%s" class="regular-text" dir="ltr" placeholder="my_shop_bot" />',
+			esc_attr( ltrim( (string) get_option( 'balepay_bot_username', '' ), '@' ) )
+		);
+		echo '<p class="description">' . esc_html__( 'نام کاربری ربات بله بدون @ جهت ساخت لینک شروع خودکار (Deep-link) برای ارسال فیش در صفحه سفارش.', 'balepay' ) . '</p>';
 	}
 
 	public function field_admin_bale_chat() {
