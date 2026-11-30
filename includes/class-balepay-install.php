@@ -30,6 +30,7 @@ class BalePay_Install {
 		$installed = get_option( self::OPTION_DB_VERSION, '0' );
 		if ( version_compare( $installed, BALEPAY_DB_VERSION, '<' ) ) {
 			self::create_tables();
+			self::schedule_events();
 			update_option( self::OPTION_DB_VERSION, BALEPAY_DB_VERSION );
 		}
 	}
@@ -49,7 +50,9 @@ class BalePay_Install {
 	private static function create_tables() {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 		$charset_collate = $wpdb->get_charset_collate();
 
 		$t_txn   = $wpdb->prefix . 'balepay_transactions';

@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * تبدیل تاریخ میلادی به شمسی (جلالی) — الگوریتم jalaali-js / Behrouz Kamalipour.
  * M1 FIX: متغیر $cycle_length با $ صحیح نوشته شده است.
  */
+if ( ! function_exists( 'balepay_jalali_from_gregorian' ) ) {
 function balepay_jalali_from_gregorian( $gy, $gm, $gd ) {
 	static $g_d_m = array( 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 );
 	static $j_days_in_month = array( 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 30, 29 );
@@ -59,8 +60,10 @@ function balepay_jalali_from_gregorian( $gy, $gm, $gd ) {
 
 	return array( 'y' => $jy, 'm' => $jm, 'd' => $jd );
 }
+}
 
 /** قالب‌بندی یک رشته datetime میلادی به شمسی خوانا. */
+if ( ! function_exists( 'balepay_shamsi_datetime' ) ) {
 function balepay_shamsi_datetime( $mysql_dt, $with_time = true ) {
 	if ( empty( $mysql_dt ) ) {
 		return '';
@@ -92,21 +95,27 @@ function balepay_shamsi_datetime( $mysql_dt, $with_time = true ) {
 	}
 	return $out;
 }
+}
 
 /** تبدیل ارقام لاتین به فارسی برای نمایش. */
+if ( ! function_exists( 'balepay_to_persian_digits' ) ) {
 function balepay_to_persian_digits( $str ) {
 	$en = array( '0','1','2','3','4','5','6','7','8','9' );
 	$fa = array( '۰','۱','۲','۳','۴','۵','۶','۷','۸','۹' );
 	return str_replace( $en, $fa, (string) $str );
 }
+}
 
 /** قالب‌بندی مبلغ ریال با جداکننده هزارگان فارسی. */
+if ( ! function_exists( 'balepay_format_amount' ) ) {
 function balepay_format_amount( $amount ) {
 	$formatted = number_format( (float) $amount, 0, '.', ',' );
 	return balepay_to_persian_digits( $formatted );
 }
+}
 
 /** ماسک کردن شبا برای نمایش ایمن (۴ رقم اول + •••• + ۴ رقم آخر). */
+if ( ! function_exists( 'balepay_mask_sheba' ) ) {
 function balepay_mask_sheba( $sheba ) {
 	$sheba = preg_replace( '/[^0-9A-Za-z]/', '', (string) $sheba );
 	if ( strlen( $sheba ) <= 8 ) {
@@ -114,8 +123,10 @@ function balepay_mask_sheba( $sheba ) {
 	}
 	return substr( $sheba, 0, 4 ) . str_repeat( '•', strlen( $sheba ) - 8 ) . substr( $sheba, -4 );
 }
+}
 
 /** K1 FIX: ماسک کردن شماره تلفن برای نمایش ایمن (09xxxxxxxxx → 09xxx****xx). */
+if ( ! function_exists( 'balepay_masked_phone' ) ) {
 function balepay_masked_phone( $phone ) {
 	$phone = preg_replace( '/[^0-9]/', '', (string) $phone );
 	if ( strlen( $phone ) < 7 ) {
@@ -123,12 +134,14 @@ function balepay_masked_phone( $phone ) {
 	}
 	return substr( $phone, 0, 4 ) . str_repeat( '*', max( 0, strlen( $phone ) - 6 ) ) . substr( $phone, -2 );
 }
+}
 
 /**
  * S2 FIX: تولید تصویر QR به‌صورت محلی (بدون سرویس خارجی).
  * پیاده‌سازی سبک مبتنی بر کتابخانه GD با الگوریتم Reed-Solomon مینیمال.
  * اگر GD موجود نباشد، یک placeholder PNG خالی برمی‌گرداند تا امنیت نشت داده حفظ شود.
  */
+if ( ! function_exists( 'balepay_generate_qr_png' ) ) {
 function balepay_generate_qr_png( $data, $size_px = 120 ) {
 	if ( ! function_exists( 'imagecreatetruecolor' ) ) {
 		// GD نیست → خروجی PNG ۱×۱ شفاف (امن‌تر از فرستادن داده به بیرون).
@@ -159,8 +172,10 @@ function balepay_generate_qr_png( $data, $size_px = 120 ) {
 	imagedestroy( $img );
 	return $out ? $out : base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=' );
 }
+}
 
 /** تشخیص خودکار نام بانک از روی پیش‌شماره ۶ رقمی کارت عضو شتاب. */
+if ( ! function_exists( 'balepay_detect_bank' ) ) {
 function balepay_detect_bank( $card_number ) {
 	$bin = substr( preg_replace( '/[^0-9]/', '', (string) $card_number ), 0, 6 );
 	$bins = array(
@@ -192,8 +207,10 @@ function balepay_detect_bank( $card_number ) {
 	);
 	return $bins[ $bin ] ?? 'بانک عضو شتاب';
 }
+}
 
 /** برچسب فارسی وضعیت تراکنش. */
+if ( ! function_exists( 'balepay_status_label_fa' ) ) {
 function balepay_status_label_fa( $status ) {
 	$map = array(
 		'pending'  => __( 'در انتظار', 'balepay' ),
@@ -202,4 +219,5 @@ function balepay_status_label_fa( $status ) {
 		'expired'  => __( 'منقضی', 'balepay' ),
 	);
 	return isset( $map[ $status ] ) ? $map[ $status ] : ucfirst( $status );
+}
 }

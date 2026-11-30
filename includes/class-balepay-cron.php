@@ -14,7 +14,7 @@ class BalePay_Cron {
 	public static function init() {
 		add_action( 'balepay_check_pending_receipts', array( __CLASS__, 'expire_and_validate' ) );
 		add_action( 'balepay_weekly_maintenance', array( __CLASS__, 'cleanup_old_logs' ) );
-		if ( ! wp_next_scheduled( 'balepay_weekly_maintenance' ) ) {
+		if ( ! wp_next_scheduled( 'balepay_weekly_maintenance' ) && ! wp_installing() ) {
 			wp_schedule_event( time() + 86400, 'weekly', 'balepay_weekly_maintenance' );
 		}
 	}

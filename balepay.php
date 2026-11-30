@@ -19,11 +19,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BALEPAY_VERSION', '1.4.0' );
+define( 'BALEPAY_VERSION', '1.5.0' );
 define( 'BALEPAY_FILE', __FILE__ );
 define( 'BALEPAY_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BALEPAY_URL', plugin_dir_url( __FILE__ ) );
-define( 'BALEPAY_DB_VERSION', '1.4' );
+define( 'BALEPAY_DB_VERSION', '1.5' );
 
 require_once BALEPAY_PATH . 'includes/class-balepay-install.php';
 require_once BALEPAY_PATH . 'includes/class-balepay-helpers.php';

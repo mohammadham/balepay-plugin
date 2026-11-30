@@ -9,8 +9,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class BalePay_Settings_Page {
 
+	private static $registered = false;
+
 	public function __construct() {
-		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		if ( ! self::$registered ) {
+			add_action( 'admin_init', array( $this, 'register_settings' ) );
+			self::$registered = true;
+		}
 	}
 
 	public function register_settings() {
